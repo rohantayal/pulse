@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Camera, Image as ImageIcon, Trash2 } from "lucide-react";
 import { useApp } from "../store/app";
 import { useUi } from "../store/ui";
@@ -28,7 +29,8 @@ export function PhotoStrip({ photos }: { photos: MealPhoto[] }) {
           <Thumb key={p.id} photo={p} onOpen={() => setOpen(p)} />
         ))}
       </div>
-      {open && <PhotoViewer photo={open} onClose={() => setOpen(null)} />}
+      {/* portal: the day view is transformed while swiping, which would trap a fixed sheet inside it */}
+      {open && createPortal(<PhotoViewer photo={open} onClose={() => setOpen(null)} />, document.body)}
     </>
   );
 }
@@ -116,6 +118,7 @@ export function AddPhotoButton({ date, meal, className }: { date: string; meal: 
       </button>
       <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void onFiles(e.target.files)} />
       <input ref={gallery} type="file" accept="image/*" multiple className="hidden" onChange={(e) => void onFiles(e.target.files)} />
+      {createPortal(
       <Sheet open={choose} onClose={() => setChoose(false)} title="Add a meal photo">
         <div className="grid grid-cols-2 gap-2">
           <Button variant="secondary" className="h-20 flex-col" onClick={() => camera.current?.click()}>
@@ -126,7 +129,9 @@ export function AddPhotoButton({ date, meal, className }: { date: string; meal: 
           </Button>
         </div>
         <p className="mt-3 text-xs text-tx3">A photo alone counts as logging the meal. Adding the foods too keeps your calories and protein accurate.</p>
-      </Sheet>
+      </Sheet>,
+        document.body,
+      )}
     </>
   );
 }

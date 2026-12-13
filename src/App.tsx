@@ -3,6 +3,7 @@ import { Apple, BarChart3, Settings as SettingsIcon, CalendarCheck, ClipboardLis
 import { cn as clsx } from "./lib/cn";
 import { useApp, useHydrated } from "./store/app";
 import { startReminders } from "./lib/reminders";
+import { startSync } from "./lib/sync";
 import { useUi, type Page, type Tab } from "./store/ui";
 import { formatDuration, todayKey } from "./lib/date";
 import { Home } from "./screens/Home";
@@ -42,6 +43,7 @@ function Shell() {
 
   // Shell only mounts once stored data has loaded, so reminders plan from real state.
   useEffect(() => startReminders(), []);
+  useEffect(() => startSync(), []);
 
   // Android/browser back button closes the top page instead of leaving the app.
   useEffect(() => {
