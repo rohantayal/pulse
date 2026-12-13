@@ -3,12 +3,11 @@ import type { Meal, Reminders } from "../types";
 import { useApp } from "../store/app";
 import { useUi } from "../store/ui";
 import { addDays, fromKey, todayKey } from "./date";
-import { isDue, progress } from "./habits";
 import { isNative } from "./platform";
 
 const MEALS = ["breakfast", "lunch", "dinner"] as const;
 const DAYS_AHEAD = 7;
-/** ids 5000–5999 belong to us: 5000 + day*10 + slot (0–2 meals, 5 habits) */
+/** ids 5000–5999 belong to us: 5000 + day*10 + slot (0–2 meals) */
 const idFor = (day: number, slot: number) => 5000 + day * 10 + slot;
 const MEAL_TEXT: Record<(typeof MEALS)[number], string> = {
   breakfast: "What did you have for breakfast?",
@@ -21,15 +20,12 @@ export interface PlannedReminder {
   at: Date;
   title: string;
   body: string;
-  extra: { meal?: Meal; date: string; habits?: boolean };
+  extra: { meal?: Meal; date: string };
 }
 
 interface PlanInput {
   reminders: Reminders;
   foodLog: { date: string; meal: Meal }[];
-  habits: Parameters<typeof isDue>[0][];
-  habitLog: Parameters<typeof progress>[2];
-  day: Parameters<typeof progress>[3];
 }
 
 function atTime(date: string, time: string): Date {
@@ -41,7 +37,7 @@ function atTime(date: string, time: string): Date {
 
 /**
  * Reminders for the next week. Today's are dropped once they're pointless: a meal reminder
- * when that meal is already logged, the habit reminder when every habit due today is done.
+ * when that meal is already logged.
  */
 export function planReminders(input: PlanInput, now = new Date()): PlannedReminder[] {
   const { reminders } = input;
@@ -57,22 +53,6 @@ export function planReminders(input: PlanInput, now = new Date()): PlannedRemind
       if (d === 0 && input.foodLog.some((e) => e.date === date && e.meal === meal)) return;
       out.push({ id: idFor(d, slot), at, title: `Log ${meal}`, body: MEAL_TEXT[meal], extra: { meal, date } });
     });
-    if (reminders.habits.on) {
-      const at = atTime(date, reminders.habits.time);
-      const due = input.habits.filter((h) => isDue(h, date));
-      if (at > now && due.length) {
-        const left = d === 0 ? due.filter((h) => !progress(h, date, input.habitLog, input.day).done) : due;
-        if (left.length) {
-          out.push({
-            id: idFor(d, 5),
-            at,
-            title: "Habits",
-            body: d === 0 ? `${left.length} habit${left.length > 1 ? "s" : ""} left today — you've got this.` : "Check in on today's habits.",
-            extra: { date, habits: true },
-          });
-        }
-      }
-    }
   }
   return out;
 }
@@ -111,16 +91,13 @@ export function syncReminders(): Promise<void> {
       const pending = await LocalNotifications.getPending();
       const ours = pending.notifications.filter((n) => n.id >= 5000 && n.id < 6000);
       if (ours.length) await LocalNotifications.cancel({ notifications: ours.map((n) => ({ id: n.id })) });
-      const anyOn = s.reminders.habits.on || MEALS.some((m) => s.reminders.meals[m].on);
+      const anyOn = MEALS.some((m) => s.reminders.meals[m].on);
       if (!anyOn) return;
       const perm = await LocalNotifications.checkPermissions();
       if (perm.display !== "granted") return;
       const plan = planReminders({
         reminders: s.reminders,
         foodLog: s.foodLog,
-        habits: s.habits,
-        habitLog: s.habitLog,
-        day: { foodLog: s.foodLog, workouts: s.workouts, goals: s.nutritionGoals },
       });
       if (plan.length) {
         await LocalNotifications.schedule({
@@ -187,7 +164,7 @@ export function startReminders(): () => void {
   let timer = 0;
   const unsub = useApp.subscribe((s, prev) => {
     if (!s.active && prev.active) void workoutNotice(false);
-    if (s.reminders === prev.reminders && s.foodLog === prev.foodLog && s.habitLog === prev.habitLog && s.habits === prev.habits && s.workouts === prev.workouts) return;
+    if (s.reminders === prev.reminders && s.foodLog === prev.foodLog) return;
     window.clearTimeout(timer);
     timer = window.setTimeout(() => void syncReminders(), 800);
   });

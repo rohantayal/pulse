@@ -147,30 +147,6 @@ export interface WorkoutSettings {
   autofillPrevious: boolean;
 }
 
-// ---------- Habits ----------
-
-/** Habits that tick themselves from data the app already has. */
-export type AutoHabit = "workout" | "protein" | "meals" | "calories";
-
-export interface Habit {
-  id: string;
-  name: string;
-  /** Set for self-ticking habits; they can't be ticked by hand. */
-  auto?: AutoHabit;
-  /** Taps needed to complete the day (1 = a simple tick). */
-  target: number;
-  /** e.g. "glasses" for a count habit */
-  unit?: string;
-  /** Icon shown on the habit ring; a sensible default is picked from the name when unset. */
-  emoji?: string;
-  /** Days it's due, 0 = Sunday … 6 = Saturday. Empty = every day. */
-  days: number[];
-  createdAt: number;
-}
-
-/** date (YYYY-MM-DD) → habit id → count done that day */
-export type HabitLog = Record<string, Record<string, number>>;
-
 // ---------- Saved meals & reminders ----------
 
 /** One food inside a saved meal — the same snapshot a diary entry keeps. */
@@ -186,8 +162,6 @@ export interface SavedMeal {
 export interface Reminders {
   /** Nudge to log a meal if nothing is logged in it by this time ("HH:MM"). */
   meals: Record<"breakfast" | "lunch" | "dinner", { on: boolean; time: string }>;
-  /** Evening nudge when habits due today are still unticked. */
-  habits: { on: boolean; time: string };
   /** Show "Workout in progress" in the notification bar when you leave the app mid-workout (default on). */
   workout?: boolean;
 }

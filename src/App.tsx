@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Apple, BarChart3, ListChecks, Settings as SettingsIcon, CalendarCheck, ClipboardList, Dumbbell, History, Plus, Scale, Target, Utensils, X } from "lucide-react";
+import { Apple, BarChart3, Settings as SettingsIcon, CalendarCheck, ClipboardList, Dumbbell, History, Plus, Scale, Target, Utensils, X } from "lucide-react";
 import { cn as clsx } from "./lib/cn";
 import { useApp, useHydrated } from "./store/app";
 import { startReminders } from "./lib/reminders";
@@ -18,7 +18,6 @@ import { WorkoutEditor } from "./screens/WorkoutEditor";
 import { WorkoutSummary } from "./screens/WorkoutSummary";
 import { ExerciseProgress } from "./screens/ExerciseProgress";
 import { SettingsPage } from "./screens/Settings";
-import { HabitDetail, HabitEditor } from "./screens/Habits";
 import { Sheet } from "./components/ui";
 import type { Meal } from "./types";
 
@@ -142,10 +141,6 @@ function PageView({ page }: { page: Page }) {
       return <ExerciseWeeklyPage />;
     case "settings":
       return <SettingsPage />;
-    case "habitEditor":
-      return <HabitEditor habitId={page.habitId} />;
-    case "habitDetail":
-      return <HabitDetail habitId={page.habitId} />;
     case "onboarding":
       return (
         <Onboarding
@@ -240,19 +235,9 @@ function AddSheet() {
   return (
     <Sheet open={open} onClose={close} title={mode === "choose" ? "Add" : mode === "workout" ? "Start a workout" : "Log food"}>
       {mode === "choose" && (
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <BigChoice icon={<Dumbbell size={28} />} label="Workout" sub={active ? "Resume current" : "Routine or empty"} color="#3987e5" onClick={() => (active ? start() : setMode("workout"))} />
           <BigChoice icon={<Utensils size={28} />} label="Food" sub="Log a meal" color="#3fb96b" onClick={() => setMode("food")} />
-          <BigChoice
-            icon={<ListChecks size={28} />}
-            label="Habit"
-            sub="Something to do daily"
-            color="#f5c542"
-            onClick={() => {
-              close();
-              push({ kind: "habitEditor" });
-            }}
-          />
         </div>
       )}
       {mode === "workout" && (

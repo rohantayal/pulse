@@ -119,7 +119,7 @@ export function SettingsPage() {
   );
 }
 
-/** Gentle nudges to log meals and check habits. Skipped automatically once you've done it. */
+/** Gentle nudges to log meals. Skipped automatically once you've done it. */
 function RemindersSection() {
   const reminders = useApp((s) => s.reminders);
   const showToast = useUi((s) => s.showToast);
@@ -139,15 +139,14 @@ function RemindersSection() {
     void syncReminders();
   }
 
-  const rows: { key: "breakfast" | "lunch" | "dinner" | "habits"; label: string; hint: string }[] = [
+  const rows: { key: "breakfast" | "lunch" | "dinner"; label: string; hint: string }[] = [
     { key: "breakfast", label: "Breakfast", hint: "Skipped once logged" },
     { key: "lunch", label: "Lunch", hint: "Skipped once logged" },
     { key: "dinner", label: "Dinner", hint: "Skipped once logged" },
-    { key: "habits", label: "Habits", hint: "Only if some are still open" },
   ];
-  const get = (k: (typeof rows)[number]["key"]) => (k === "habits" ? reminders.habits : reminders.meals[k]);
+  const get = (k: (typeof rows)[number]["key"]) => reminders.meals[k];
   const put = (k: (typeof rows)[number]["key"], v: { on: boolean; time: string }): Reminders =>
-    k === "habits" ? { ...reminders, habits: v } : { ...reminders, meals: { ...reminders.meals, [k]: v } };
+    ({ ...reminders, meals: { ...reminders.meals, [k]: v } });
 
   return (
     <>

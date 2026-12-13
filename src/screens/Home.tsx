@@ -18,7 +18,6 @@ import { FoodEntrySheet } from "./LogFood";
 import { AddMealSheet } from "../components/AddMealSheet";
 import { MealSummary } from "../components/MealSummary";
 import { GettingStarted } from "../components/GettingStarted";
-import { HabitsSection } from "../components/HabitsSection";
 import { CheckinCard } from "../components/CheckinCard";
 
 export function Home() {
@@ -156,7 +155,6 @@ export function Home() {
 
         {date === todayKey() && <CheckinCard home />}
 
-        <HabitsSection date={date} />
 
         {/* Meals */}
         {meals.map((m) => (

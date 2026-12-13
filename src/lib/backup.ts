@@ -21,8 +21,6 @@ export const DATA_KEYS = [
   "workouts",
   "active",
   "settings",
-  "habits",
-  "habitLog",
   "exerciseNotes",
   "savedMeals",
   "reminders",
