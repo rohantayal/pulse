@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Download, Scale, Upload, UserRound } from "lucide-react";
+import { CloudUpload, Download, RefreshCw, Scale, Upload, UserRound } from "lucide-react";
 import { cn as clsx } from "../lib/cn";
 import { useApp } from "../store/app";
 import { useUi } from "../store/ui";
@@ -8,6 +8,8 @@ import { describeBackup, makeBackup, parseBackup, saveBackupFile, type BackupFil
 import { Button, Card, Confirm, PageHeader, Screen, SectionTitle } from "../components/ui";
 import { reminderPermission, syncReminders } from "../lib/reminders";
 import type { Reminders } from "../types";
+import { checkRepo, syncNow, useSync } from "../lib/sync";
+import { inputCls } from "../components/ui";
 
 function ago(ts?: number) {
   if (!ts) return "never";
@@ -63,12 +65,15 @@ export function SettingsPage() {
 
         <RemindersSection />
 
+        <SyncSection />
+
         <SectionTitle>Backup</SectionTitle>
         <Card>
           <div className="text-sm text-tx2">
             {isNative
               ? "Android backs the app up to your Google Drive about once a day and restores it if you reinstall. For an instant copy, export a backup file."
-              : "Your data lives in this browser. Export a backup file to keep it safe or move it to the app."}
+              : "Your data lives in this browser. Export a backup file to keep it safe or move it to the app."}{" "}
+            Meal photos aren't in the backup file; Sync with Claude keeps a copy of them.
           </div>
           <div className="mt-1 text-xs text-tx3">Last backup file: {ago(lastBackupAt)}</div>
           <div className="mt-3 grid grid-cols-2 gap-2">
@@ -119,7 +124,7 @@ export function SettingsPage() {
   );
 }
 
-/** Gentle nudges to log meals and check habits. Skipped automatically once you've done it. */
+/** Gentle nudges to log meals. Skipped automatically once you've done it. */
 function RemindersSection() {
   const reminders = useApp((s) => s.reminders);
   const showToast = useUi((s) => s.showToast);
@@ -139,15 +144,14 @@ function RemindersSection() {
     void syncReminders();
   }
 
-  const rows: { key: "breakfast" | "lunch" | "dinner" | "habits"; label: string; hint: string }[] = [
+  const rows: { key: "breakfast" | "lunch" | "dinner"; label: string; hint: string }[] = [
     { key: "breakfast", label: "Breakfast", hint: "Skipped once logged" },
     { key: "lunch", label: "Lunch", hint: "Skipped once logged" },
     { key: "dinner", label: "Dinner", hint: "Skipped once logged" },
-    { key: "habits", label: "Habits", hint: "Only if some are still open" },
   ];
-  const get = (k: (typeof rows)[number]["key"]) => (k === "habits" ? reminders.habits : reminders.meals[k]);
+  const get = (k: (typeof rows)[number]["key"]) => reminders.meals[k];
   const put = (k: (typeof rows)[number]["key"], v: { on: boolean; time: string }): Reminders =>
-    k === "habits" ? { ...reminders, habits: v } : { ...reminders, meals: { ...reminders.meals, [k]: v } };
+    ({ ...reminders, meals: { ...reminders.meals, [k]: v } });
 
   return (
     <>
@@ -210,4 +214,106 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
 function clock(time: string) {
   const [h, m] = time.split(":").map(Number);
   return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+/** Sync with Claude: upload each day to a private GitHub repo that Claude can read. */
+function SyncSection() {
+  const sync = useSync();
+  const showToast = useUi((s) => s.showToast);
+  const [editing, setEditing] = useState(false);
+  const [repo, setRepo] = useState(sync.repo);
+  const [token, setToken] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function connect() {
+    setBusy(true);
+    setError(null);
+    try {
+      await checkRepo(repo, token);
+      useSync.getState().configure(repo, token);
+      setEditing(false);
+      setToken("");
+      await syncNow();
+      const err = useSync.getState().lastError;
+      showToast(err ? `Connected, but sync failed: ${err}` : "Connected. Your log is synced");
+    } catch (e) {
+      setError(e instanceof TypeError ? "No internet connection." : (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function now() {
+    setBusy(true);
+    await syncNow();
+    setBusy(false);
+    const err = useSync.getState().lastError;
+    showToast(err ? `Sync failed: ${err}` : "Synced");
+  }
+
+  return (
+    <>
+      <SectionTitle>Sync with Claude</SectionTitle>
+      <Card>
+        {sync.enabled && !editing ? (
+          <>
+            <div className="flex items-center gap-3">
+              <CloudUpload size={20} className="text-acc" />
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-medium">{sync.repo}</div>
+                <div className={clsx("text-xs", sync.lastError ? "text-bad" : "text-tx2")}>
+                  {sync.lastError ?? `Last synced ${ago(sync.lastSyncAt)}`}
+                </div>
+              </div>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <Button onClick={() => void now()} disabled={busy}>
+                <RefreshCw size={16} className={busy ? "animate-spin" : undefined} /> Sync now
+              </Button>
+              <Button variant="secondary" onClick={() => setEditing(true)}>
+                Change
+              </Button>
+            </div>
+            <button onClick={() => useSync.getState().disable()} className="mt-3 w-full text-center text-xs font-semibold text-tx3">
+              Turn off sync
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="text-sm text-tx2">
+              Pulse uploads your meals, meal photos and workouts to your own <b>private</b> GitHub repo, so Claude can review them without you
+              sending anything. It syncs when you leave the app.
+            </div>
+            <input className={clsx(inputCls, "mt-3")} placeholder="owner/repo, e.g. yourname/pulse-data" value={repo} onChange={(e) => setRepo(e.target.value)} autoCapitalize="off" autoCorrect="off" aria-label="Data repo" />
+            <input
+              className={clsx(inputCls, "mt-2")}
+              type="password"
+              placeholder="GitHub token (github_pat_…)"
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
+              autoCapitalize="off"
+              autoCorrect="off"
+              aria-label="GitHub token"
+            />
+            <div className="mt-2 text-xs text-tx3">
+              Make the token at github.com → Settings → Developer settings → Fine-grained tokens. Repository access: only the data repo. Permissions:
+              Contents, Read and write. The token stays on this phone.
+            </div>
+            {error && <div className="mt-2 text-sm text-bad">{error}</div>}
+            <div className="mt-3 flex gap-2">
+              {editing && (
+                <Button variant="secondary" className="flex-1" onClick={() => setEditing(false)}>
+                  Cancel
+                </Button>
+              )}
+              <Button className="flex-1" disabled={busy || !repo.trim() || !token.trim()} onClick={() => void connect()}>
+                {busy ? "Checking…" : "Connect"}
+              </Button>
+            </div>
+          </>
+        )}
+      </Card>
+    </>
+  );
 }

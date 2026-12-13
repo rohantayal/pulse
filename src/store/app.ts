@@ -7,8 +7,7 @@ import type {
   ExerciseGoals,
   Food,
   FoodLogEntry,
-  Habit,
-  HabitLog,
+  MealPhoto,
   Reminders,
   SavedMeal,
   SavedMealItem,
@@ -39,8 +38,6 @@ export interface AppState {
   selectedDate: string;
 
   profile: Profile | null;
-  habits: Habit[];
-  habitLog: HabitLog;
   savedMeals: SavedMeal[];
   saveMeal: (name: string, items: SavedMealItem[]) => SavedMeal;
   deleteSavedMeal: (id: string) => void;
@@ -58,11 +55,6 @@ export interface AppState {
   /** Notes per exercise (by exercise id), shown under its name in every workout */
   exerciseNotes: Record<string, string>;
   setExerciseNote: (exerciseId: string, note: string) => void;
-  addHabit: (h: Omit<Habit, "id" | "createdAt">) => Habit;
-  updateHabit: (id: string, patch: Partial<Omit<Habit, "id" | "createdAt" | "auto">>) => void;
-  deleteHabit: (id: string) => void;
-  /** Set how many times a habit was done on a date (0 clears it). */
-  setHabitCount: (date: string, id: string, count: number) => void;
 
   /** Display unit for weights. Everything is stored in kg. */
   unit: WeightUnit;
@@ -83,6 +75,11 @@ export interface AppState {
   restoreData: (data: Record<string, unknown>) => void;
 
   meals: MealDef[];
+  mealPhotos: MealPhoto[];
+  addMealPhoto: (p: MealPhoto) => void;
+  updateMealPhoto: (id: string, patch: Partial<Pick<MealPhoto, "note" | "meal">>) => void;
+  /** Removes the photo from the diary (the caller deletes the image file). */
+  removeMealPhoto: (id: string) => void;
   customFoods: Food[];
   foodLog: FoodLogEntry[];
   recentFoodIds: string[];
@@ -195,12 +192,11 @@ const RESTORE_DEFAULTS = {
   checklistDismissed: true,
   customFoods: [],
   foodLog: [],
+  mealPhotos: [],
   recentFoodIds: [],
   weights: [],
   customExercises: [],
   workouts: [],
-  habits: [],
-  habitLog: {},
 };
 
 export const useApp = create<AppState>()(
@@ -209,8 +205,6 @@ export const useApp = create<AppState>()(
       selectedDate: todayKey(),
 
       profile: null,
-      habits: [],
-      habitLog: {},
       exerciseNotes: {},
       savedMeals: [],
       saveMeal: (name, items) => {
@@ -255,7 +249,6 @@ export const useApp = create<AppState>()(
         ),
       reminders: {
         meals: { breakfast: { on: false, time: "10:00" }, lunch: { on: false, time: "14:30" }, dinner: { on: false, time: "21:30" } },
-        habits: { on: false, time: "20:30" },
       },
       setReminders: (reminders) => set({ reminders }),
       setExerciseNote: (exerciseId, note) =>
@@ -264,31 +257,6 @@ export const useApp = create<AppState>()(
           if (note.trim()) exerciseNotes[exerciseId] = note.trim();
           else delete exerciseNotes[exerciseId];
           return { exerciseNotes };
-        }),
-      addHabit: (input) => {
-        const h: Habit = { ...input, name: input.name.trim(), id: uid(), createdAt: Date.now() };
-        set((s) => ({ habits: [...s.habits, h] }));
-        return h;
-      },
-      updateHabit: (id, patch) => set((s) => ({ habits: s.habits.map((h) => (h.id === id ? { ...h, ...patch } : h)) })),
-      deleteHabit: (id) =>
-        set((s) => {
-          const habitLog: HabitLog = {};
-          for (const [date, row] of Object.entries(s.habitLog)) {
-            const { [id]: _gone, ...rest } = row;
-            void _gone;
-            if (Object.keys(rest).length) habitLog[date] = rest;
-          }
-          return { habits: s.habits.filter((h) => h.id !== id), habitLog };
-        }),
-      setHabitCount: (date, id, count) =>
-        set((s) => {
-          const row = { ...(s.habitLog[date] ?? {}) };
-          if (count > 0) row[id] = count;
-          else delete row[id];
-          const habitLog = { ...s.habitLog, [date]: row };
-          if (!Object.keys(row).length) delete habitLog[date];
-          return { habitLog };
         }),
       unit: "kg",
       setUnit: (unit) => set({ unit }),
@@ -315,6 +283,10 @@ export const useApp = create<AppState>()(
       updateProfile: (patch) => set((s) => (s.profile ? { profile: { ...s.profile, ...patch } } : {})),
 
       meals: DEFAULT_MEALS,
+      mealPhotos: [],
+      addMealPhoto: (p) => set((s) => ({ mealPhotos: [...s.mealPhotos, p] })),
+      updateMealPhoto: (id, patch) => set((s) => ({ mealPhotos: s.mealPhotos.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
+      removeMealPhoto: (id) => set((s) => ({ mealPhotos: s.mealPhotos.filter((p) => p.id !== id) })),
       customFoods: [],
       foodLog: [],
       recentFoodIds: [],
@@ -362,6 +334,7 @@ export const useApp = create<AppState>()(
         set((s) => (!isCustomMeal(id) ? {} : {
           meals: s.meals.filter((m) => m.id !== id),
           foodLog: s.foodLog.map((e) => (e.meal === id ? { ...e, meal: "snacks" } : e)),
+          mealPhotos: s.mealPhotos.map((p) => (p.meal === id ? { ...p, meal: "snacks" } : p)),
         })),
       removeFoodEntry: (id) => set((s) => ({ foodLog: s.foodLog.filter((e) => e.id !== id) })),
 
@@ -576,10 +549,19 @@ export const useApp = create<AppState>()(
       // The selected day is per-session; always open on today.
       partialize: (s) => {
         // Step counting was removed: drop any old step data still sitting in saved state.
-        const { selectedDate: _ignored, steps: _s, healthSteps: _h, ...rest } = s as AppState & { steps?: unknown; healthSteps?: unknown };
-        void _ignored;
-        void _s;
-        void _h;
+        // Habits were removed too: drop old habit data.
+        const { selectedDate: _ignored, steps: _s, healthSteps: _h, habits: _hb, habitLog: _hl, ...rest } = s as AppState & {
+          steps?: unknown;
+          healthSteps?: unknown;
+          habits?: unknown;
+          habitLog?: unknown;
+        };
+        void [_ignored, _s, _h, _hb, _hl];
+        if (rest.reminders && "habits" in rest.reminders) {
+          const { habits: _old, ...r } = rest.reminders as Reminders & { habits?: unknown };
+          void _old;
+          return { ...rest, reminders: r };
+        }
         return rest;
       },
     },

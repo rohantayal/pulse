@@ -40,7 +40,7 @@ they always match) → Build your first routine (templates, create your own, or 
 Re-run any time from Settings → Set up my plan again.
 
 **Today (home)**
-- Top bar: menu · date (tap for a month calendar) · share (shares/copies the day's summary)
+- Top bar: menu · date (tap for a month calendar) · share with Claude
 - Week strip of day cards: green when that day stayed within goal (+ exercise + allowance), red when over.
   Swipe the strip to change week, swipe the page to change day.
 - One card for Calories (Food · Exercise · Remaining) and Carbs · Protein · Fat (now/goal g)
@@ -52,26 +52,33 @@ Re-run any time from Settings → Set up my plan again.
 - Swipe a food left to delete it; Undo on the toast brings it back.
 - Exercise: the day's workouts; body weight; a "Getting started" checklist for new users
 
-**Habits (on Today, under Calories)**
-- Shown as one sideways-scrolling row of rings with an emoji each (picked from the name, or your choice):
-  tap a ring to tick, tap the name under it (or hold the ring) to open the habit. Header shows done/due
-  and a small progress bar.
-- Tick habits (one tap) or count habits ("8 glasses": each tap +1, −/+ on the habit's page to correct),
-  every day or on chosen days.
-- Self-ticking habits that follow what you log: Work out, Hit protein goal, Log every meal, Stay within calories.
-- Streaks (🔥) on each habit; tap a habit for current/best streak, last-30-days completion and a 12-week grid.
-- Add from the + button or the + next to "Habits"; edit or delete from the habit's page.
+**Meal photos**
+- Every meal has a **Photo** button: take a picture or pick from the gallery. Photos are shrunk to a ~1024 px
+  JPEG and kept in the app's private storage (not in backup files). A photo alone counts as logging the meal.
+- Tap a photo to see it large, add a short note ("2 roti, dal, sabzi") or delete it.
 
-**Bottom bar:** Previous workouts · Workout routines · **Today** (pill) · My Foods · **+** (Workout, Food or Habit)
+**Share with Claude** (share icon, top right of Today)
+- Sends this day or the last 7 days as readable text (foods with macros per meal, photo notes, workouts set
+  by set, weight) plus up to 10 meal photos, through the Android share sheet. Pick the Claude app and send.
+
+**Sync with Claude** (Settings)
+- Uploads your log to your own **private** GitHub repo so Claude can read it without you sending anything:
+  `days/YYYY-MM-DD.json` (one file per day), `photos/YYYY-MM-DD/<id>.jpg`, and `plan.json` (goals, routines).
+- Needs a fine-grained GitHub token limited to that one repo with *Contents: Read and write*. The token stays
+  on the phone (never in backups). Public repos are refused.
+- Syncs when you leave the app, when you come back, and two minutes after a change; only changed files are
+  uploaded. "Sync now" forces it.
+
+**Bottom bar:** Previous workouts · Workout routines · **Today** (pill) · My Foods · **+** (Workout or Food)
 
 **Menu**
 - Weekly check-in (on Today, once a week; always on the Weight tracker): compares your weight trend
   (2–3 weigh-ins a week) with the pace you chose. If you've been eating to target and it's off, it
   suggests a small calorie change (max 250 kcal, never below a safe floor) you can apply in one tap;
   if you haven't been hitting target, it tells you to do that first.
-- Settings (kg/lb, reminders, backup export/restore, set up my plan again)
+- Settings (kg/lb, reminders, sync with Claude, backup export/restore, set up my plan again)
 - Reminders (Android notifications, all off by default): breakfast, lunch and dinner at your times —
-  skipped if that meal is already logged — and one for habits, only if some are still open that day.
+  skipped if that meal is already logged (a photo counts).
   Tapping a meal reminder opens Log food for that meal.
 - Nutrition: Daily goals (calories & macros that always add up, over-goal allowance, optional
   lose/maintain/gain helper)
