@@ -55,6 +55,16 @@ export interface FoodLogEntry {
   createdAt: number;
 }
 
+/** A photo of a meal. The image itself is stored outside app state (see lib/photos). */
+export interface MealPhoto {
+  id: string;
+  date: string; // YYYY-MM-DD
+  meal: Meal;
+  takenAt: number;
+  /** optional caption, e.g. "2 roti, dal, sabzi" */
+  note?: string;
+}
+
 export interface NutritionGoals extends Macros {
   /** kcal you can go over (goal + exercise) before the day turns red. Default 100. */
   overAllowance?: number;

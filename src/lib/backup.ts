@@ -12,6 +12,7 @@ export const DATA_KEYS = [
   "meals",
   "customFoods",
   "foodLog",
+  "mealPhotos",
   "recentFoodIds",
   "nutritionGoals",
   "exerciseGoals",

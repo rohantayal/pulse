@@ -4,7 +4,7 @@ import { cn as clsx } from "../lib/cn";
 import { isCustomMeal, useApp, useUnit } from "../store/app";
 import { fromUnit } from "../lib/units";
 import { useUi } from "../store/ui";
-import type { FoodLogEntry, MealDef, NutritionGoals, SavedMealItem } from "../types";
+import type { FoodLogEntry, MealDef, MealPhoto, NutritionGoals, SavedMealItem } from "../types";
 import { SwipeRow } from "../components/SwipeRow";
 import { addDays, dayNum, dowShort, friendlyDate, longDate, todayKey, weekDays, formatDurationShort } from "../lib/date";
 import { useSlide } from "../lib/useSlide";
@@ -19,6 +19,7 @@ import { AddMealSheet } from "../components/AddMealSheet";
 import { MealSummary } from "../components/MealSummary";
 import { GettingStarted } from "../components/GettingStarted";
 import { CheckinCard } from "../components/CheckinCard";
+import { AddPhotoButton, PhotoStrip } from "../components/MealPhotos";
 
 export function Home() {
   const { unit, show } = useUnit();
@@ -29,6 +30,7 @@ export function Home() {
   const weights = useApp((s) => s.weights);
   const goals = useApp((s) => s.nutritionGoals);
   const meals = useApp((s) => s.meals);
+  const mealPhotos = useApp((s) => s.mealPhotos);
   const { setMenu, push, showToast } = useUi();
 
   const [calOpen, setCalOpen] = useState(false);
@@ -162,6 +164,7 @@ export function Home() {
             key={m.id}
             meal={m}
             entries={dayEntries.filter((e) => e.meal === m.id)}
+            photos={mealPhotos.filter((p) => p.date === date && p.meal === m.id)}
             yesterday={foodLog.filter((e) => e.date === addDays(date, -1) && e.meal === m.id)}
             date={date}
             goals={goals}
@@ -329,6 +332,7 @@ function copyInto(date: string, meal: MealDef, items: SavedMealItem[], what: str
 function MealBlock({
   meal,
   entries,
+  photos,
   yesterday,
   date,
   onAdd,
@@ -338,6 +342,7 @@ function MealBlock({
 }: {
   meal: MealDef;
   entries: FoodLogEntry[];
+  photos: MealPhoto[];
   /** the same meal yesterday — offered as one tap when today's is empty */
   yesterday: FoodLogEntry[];
   date: string;
@@ -362,6 +367,7 @@ function MealBlock({
         {meal.label}
       </SectionTitle>
       <Card className="p-0">
+        <PhotoStrip photos={photos} />
         {entries.map((e) => {
           const m = entryMacros(e);
           return (
@@ -398,7 +404,8 @@ function MealBlock({
           <button onClick={onAdd} className="flex flex-1 items-center gap-2 whitespace-nowrap px-4 py-3 text-sm font-semibold text-acc active:bg-surf2">
             <Plus size={16} /> Add food
           </button>
-          {entries.length === 0 && yesterday.length > 0 && (
+          <AddPhotoButton date={date} meal={meal.id} />
+          {entries.length === 0 && photos.length === 0 && yesterday.length > 0 && (
             <button
               onClick={() => copyInto(date, meal, yesterday.map(itemOf), "Yesterday's " + meal.label.toLowerCase())}
               className="mr-3 flex min-w-0 items-center gap-1.5 rounded-full bg-surf2 px-3 py-1.5 text-xs font-semibold text-tx2 active:bg-surf3"

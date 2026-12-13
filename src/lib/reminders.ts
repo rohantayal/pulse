@@ -97,7 +97,8 @@ export function syncReminders(): Promise<void> {
       if (perm.display !== "granted") return;
       const plan = planReminders({
         reminders: s.reminders,
-        foodLog: s.foodLog,
+        // a meal photo counts as logging that meal
+        foodLog: [...s.foodLog, ...s.mealPhotos],
       });
       if (plan.length) {
         await LocalNotifications.schedule({
@@ -164,7 +165,7 @@ export function startReminders(): () => void {
   let timer = 0;
   const unsub = useApp.subscribe((s, prev) => {
     if (!s.active && prev.active) void workoutNotice(false);
-    if (s.reminders === prev.reminders && s.foodLog === prev.foodLog) return;
+    if (s.reminders === prev.reminders && s.foodLog === prev.foodLog && s.mealPhotos === prev.mealPhotos) return;
     window.clearTimeout(timer);
     timer = window.setTimeout(() => void syncReminders(), 800);
   });

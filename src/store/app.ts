@@ -7,6 +7,7 @@ import type {
   ExerciseGoals,
   Food,
   FoodLogEntry,
+  MealPhoto,
   Reminders,
   SavedMeal,
   SavedMealItem,
@@ -74,6 +75,11 @@ export interface AppState {
   restoreData: (data: Record<string, unknown>) => void;
 
   meals: MealDef[];
+  mealPhotos: MealPhoto[];
+  addMealPhoto: (p: MealPhoto) => void;
+  updateMealPhoto: (id: string, patch: Partial<Pick<MealPhoto, "note" | "meal">>) => void;
+  /** Removes the photo from the diary (the caller deletes the image file). */
+  removeMealPhoto: (id: string) => void;
   customFoods: Food[];
   foodLog: FoodLogEntry[];
   recentFoodIds: string[];
@@ -186,6 +192,7 @@ const RESTORE_DEFAULTS = {
   checklistDismissed: true,
   customFoods: [],
   foodLog: [],
+  mealPhotos: [],
   recentFoodIds: [],
   weights: [],
   customExercises: [],
@@ -276,6 +283,10 @@ export const useApp = create<AppState>()(
       updateProfile: (patch) => set((s) => (s.profile ? { profile: { ...s.profile, ...patch } } : {})),
 
       meals: DEFAULT_MEALS,
+      mealPhotos: [],
+      addMealPhoto: (p) => set((s) => ({ mealPhotos: [...s.mealPhotos, p] })),
+      updateMealPhoto: (id, patch) => set((s) => ({ mealPhotos: s.mealPhotos.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
+      removeMealPhoto: (id) => set((s) => ({ mealPhotos: s.mealPhotos.filter((p) => p.id !== id) })),
       customFoods: [],
       foodLog: [],
       recentFoodIds: [],
@@ -323,6 +334,7 @@ export const useApp = create<AppState>()(
         set((s) => (!isCustomMeal(id) ? {} : {
           meals: s.meals.filter((m) => m.id !== id),
           foodLog: s.foodLog.map((e) => (e.meal === id ? { ...e, meal: "snacks" } : e)),
+          mealPhotos: s.mealPhotos.map((p) => (p.meal === id ? { ...p, meal: "snacks" } : p)),
         })),
       removeFoodEntry: (id) => set((s) => ({ foodLog: s.foodLog.filter((e) => e.id !== id) })),
 
