@@ -19,6 +19,7 @@ import { AddMealSheet } from "../components/AddMealSheet";
 import { MealSummary } from "../components/MealSummary";
 import { GettingStarted } from "../components/GettingStarted";
 import { CheckinCard } from "../components/CheckinCard";
+import { ShareSheet } from "../components/ShareSheet";
 import { AddPhotoButton, PhotoStrip } from "../components/MealPhotos";
 
 export function Home() {
@@ -31,9 +32,10 @@ export function Home() {
   const goals = useApp((s) => s.nutritionGoals);
   const meals = useApp((s) => s.meals);
   const mealPhotos = useApp((s) => s.mealPhotos);
-  const { setMenu, push, showToast } = useUi();
+  const { setMenu, push } = useUi();
 
   const [calOpen, setCalOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [editEntry, setEditEntry] = useState<FoodLogEntry | null>(null);
   const [weightOpen, setWeightOpen] = useState(false);
   const [addingMeal, setAddingMeal] = useState(false);
@@ -65,30 +67,6 @@ export function Home() {
 
   const marked = useMemo(() => new Set([...foodLog.map((e) => e.date), ...workouts.map((w) => w.date)]), [foodLog, workouts]);
 
-  const remaining = goals.calories - stats.food.calories + stats.exercise;
-
-  async function share() {
-    const lines = [
-      `${longDate(date)}`,
-      `Calories: ${fmt(stats.food.calories)} eaten · ${fmt(stats.exercise)} burned · ${fmt(remaining)} remaining (goal ${fmt(goals.calories)})`,
-      `Carbs ${fmt(stats.food.carbs)}/${goals.carbs} g · Protein ${fmt(stats.food.protein)}/${goals.protein} g · Fat ${fmt(stats.food.fat)}/${goals.fat} g`,
-      ...stats.workouts.map(
-        (w) => `🏋️ ${w.name} – ${formatDurationShort(w.endedAt - w.startedAt)}, ${fmt(show(exercisesVolume(w.exercises)))} ${unit} volume, ${completedSets(w.exercises)} sets`,
-      ),
-    ].filter(Boolean);
-    const text = lines.join("\n");
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: "My day", text });
-        return;
-      }
-      await navigator.clipboard.writeText(text);
-      showToast("Day summary copied");
-    } catch {
-      /* user cancelled share */
-    }
-  }
-
   return (
     <div className="flex min-h-full flex-col">
       {/* Top bar: menu | date | share */}
@@ -101,7 +79,7 @@ export function Home() {
             <CalendarDays size={16} className="text-tx2" />
             {friendlyDate(date)}
           </button>
-          <button onClick={share} className="flex h-10 w-10 items-center justify-center rounded-full active:bg-surf2" aria-label="Share">
+          <button onClick={() => setShareOpen(true)} className="flex h-10 w-10 items-center justify-center rounded-full active:bg-surf2" aria-label="Share with Claude">
             <Share2 size={20} />
           </button>
         </div>
@@ -156,7 +134,6 @@ export function Home() {
         </Card>
 
         {date === todayKey() && <CheckinCard home />}
-
 
         {/* Meals */}
         {meals.map((m) => (
@@ -236,6 +213,7 @@ export function Home() {
         </Button>
       </Sheet>
 
+      <ShareSheet open={shareOpen} date={date} onClose={() => setShareOpen(false)} />
       <AddMealSheet open={addingMeal} onClose={() => setAddingMeal(false)} />
       {mealMenu && (
         <MealMenuSheet
